@@ -7,11 +7,13 @@ import { authRoutes } from './modules/auth/auth.routes';
 import { evalRoutes } from './modules/eval/eval.routes';
 import { ordersRoutes } from './modules/orders/orders.routes';
 import { paymentsRoutes } from './modules/payments/payments.routes';
+import { ridersRoutes } from './modules/riders/riders.routes';
 import { registerErrorHandler } from './utils/errors';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
   registerErrorHandler(app);
+  app.setNotFoundHandler((request, reply) => reply.code(404).send({ error: { code: 'NOT_FOUND', message: `Route ${request.method} ${request.url} not found` } }));
   await app.register(cors, { origin: true });
   await app.register(swagger, { openapi: {
     info: { title: 'Tomato Live Dispatch API', version: '1.0.0' },
@@ -24,5 +26,6 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(evalRoutes, { prefix: '/api/eval' });
   await app.register(ordersRoutes, { prefix: '/api/orders' });
   await app.register(paymentsRoutes, { prefix: '/api/payments' });
+  await app.register(ridersRoutes, { prefix: '/api/riders' });
   return app;
 }

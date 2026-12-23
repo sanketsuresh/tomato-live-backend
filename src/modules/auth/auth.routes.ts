@@ -5,8 +5,8 @@ import { pool } from '../../db/pool';
 import { AppError } from '../../utils/errors';
 import { hashPassword, verifyPassword, type ActorRole } from '../../plugins/auth';
 
-const roles = ['customer', 'restaurant', 'rider', 'admin'] as const;
-const registerSchema = z.object({ email: z.email(), password: z.string().min(8), name: z.string().min(1), role: z.enum(roles), lat: z.number().optional(), lng: z.number().optional(), capacity: z.number().int().positive().optional() });
+const registerRoles = ['customer', 'restaurant', 'rider'] as const;
+const registerSchema = z.object({ email: z.email(), password: z.string().min(8), name: z.string().min(1), role: z.enum(registerRoles), lat: z.number().optional(), lng: z.number().optional(), capacity: z.number().int().positive().optional() });
 const loginSchema = z.object({ email: z.email(), password: z.string().min(1) });
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
