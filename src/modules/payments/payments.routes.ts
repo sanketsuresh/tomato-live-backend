@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { env } from '../../config/env';
 import { pool } from '../../db/pool';
 import { AppError } from '../../utils/errors';
+import { broadcastOrderSnapshot } from '../tracking/tracking.hub';
 
 const webhookSchema = z.object({ id: z.string().min(1), type: z.string().min(1), data: z.object({ order_id: z.uuid(), amount: z.number().finite().nonnegative() }) });
 
@@ -67,6 +68,7 @@ export async function paymentsRoutes(app: FastifyInstance): Promise<void> {
         await client.query("INSERT INTO order_events (order_id, event_type, metadata) VALUES ($1, 'STATUS_ACCEPTED', $2::jsonb)", [order.id, JSON.stringify({ source: 'payment_webhook' })]);
       }
       await client.query('COMMIT');
+      if (order.status === 'PLACED') await broadcastOrderSnapshot(order.id);
       return reply.send({ received: true, order_id: order.id, status });
     } catch (error) {
       await client.query('ROLLBACK');

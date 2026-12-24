@@ -8,6 +8,8 @@ import { evalRoutes } from './modules/eval/eval.routes';
 import { ordersRoutes } from './modules/orders/orders.routes';
 import { paymentsRoutes } from './modules/payments/payments.routes';
 import { ridersRoutes } from './modules/riders/riders.routes';
+import { trackingRoutes } from './modules/tracking/tracking.routes';
+import { supportRoutes } from './modules/support/support.routes';
 import { registerErrorHandler } from './utils/errors';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -27,5 +29,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(ordersRoutes, { prefix: '/api/orders' });
   await app.register(paymentsRoutes, { prefix: '/api/payments' });
   await app.register(ridersRoutes, { prefix: '/api/riders' });
+  await app.register(trackingRoutes, { prefix: '/api/orders' });
+  await app.register(supportRoutes, { prefix: '/api/support' });
   return app;
 }

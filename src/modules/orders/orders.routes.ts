@@ -5,6 +5,7 @@ import { pool } from '../../db/pool';
 import type { ActorRole } from '../../plugins/auth';
 import { AppError } from '../../utils/errors';
 import { assertTransition, formatOrder, ORDER_STATUSES, type OrderRow, type OrderStatus } from './order.state';
+import { broadcastOrderSnapshot } from '../tracking/tracking.hub';
 
 const itemSchema = z.object({ name: z.string().min(1), quantity: z.number().int().positive(), price: z.number().finite().nonnegative() });
 const createSchema = z.object({
@@ -137,6 +138,7 @@ export async function ordersRoutes(app: FastifyInstance): Promise<void> {
       }
       await client.query('INSERT INTO order_events (order_id, event_type, actor_id) VALUES ($1,$2,$3)', [id, `STATUS_${nextStatus}`, user.sub]);
       await client.query('COMMIT');
+      await broadcastOrderSnapshot(id);
       return formatOrder(updated.rows[0]);
     } catch (error) {
       await client.query('ROLLBACK');

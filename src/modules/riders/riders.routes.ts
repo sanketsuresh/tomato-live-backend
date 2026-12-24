@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { pool } from '../../db/pool';
 import { recordRiderLocation } from '../../db/redis';
 import { AppError } from '../../utils/errors';
+import { broadcastOrderSnapshot } from '../tracking/tracking.hub';
 
 const uuidSchema = z.uuid();
 const locationSchema = z.object({ lat: z.number().finite().min(-90).max(90), lng: z.number().finite().min(-180).max(180) });
@@ -29,6 +30,9 @@ export async function ridersRoutes(app: FastifyInstance): Promise<void> {
       [id, lat, lng],
     );
     if (result.rowCount === 0) throw new AppError(404, 'RIDER_NOT_FOUND', 'Rider was not found');
+    const activeOrders = await pool.query<{ id: string }>(
+      "SELECT id FROM orders WHERE assigned_rider_id = $1 AND status NOT IN ('DELIVERED', 'CANCELLED')", [id]);
+    await Promise.all(activeOrders.rows.map((order) => broadcastOrderSnapshot(order.id)));
     return { ok: true, rider_id: id, lat, lng, online: true };
   });
 
@@ -87,6 +91,7 @@ export async function ridersRoutes(app: FastifyInstance): Promise<void> {
         await client.query("UPDATE dispatch_offers SET status = 'CANCELLED', responded_at = NOW() WHERE order_id = $1 AND id <> $2 AND status = 'PENDING'", [order.id, offerId]);
         await client.query("INSERT INTO order_events (order_id, event_type, actor_id, metadata) VALUES ($1, 'RIDER_ASSIGNED', $2, $3::jsonb)", [order.id, riderId, JSON.stringify({ rider_id: riderId, offer_id: offerId })]);
         await client.query('COMMIT');
+        await broadcastOrderSnapshot(order.id);
         return { accepted: true, order_id: order.id, offer_id: offerId, rider_id: riderId };
       }
     } catch (error) {
