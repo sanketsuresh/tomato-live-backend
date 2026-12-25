@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { env } from '../../config/env';
 import { pool } from '../../db/pool';
 import { AppError } from '../../utils/errors';
 import { broadcastOrderSnapshot } from '../tracking/tracking.hub';
+import { verifyWebhookSignature } from './signature';
 
 const webhookSchema = z.object({ id: z.string().min(1), type: z.string().min(1), data: z.object({ order_id: z.uuid(), amount: z.number().finite().nonnegative() }) });
 
@@ -19,20 +19,10 @@ export async function paymentsRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/webhook', { preValidation: async (request) => {
-    const signature = request.headers['x-signature'];
-    const match = typeof signature === 'string' ? /^t=(\d+),v1=([a-fA-F0-9]+)$/.exec(signature) : null;
-    if (!match) throw new AppError(401, 'INVALID_SIGNATURE', 'Webhook signature is missing or malformed');
-    const timestamp = Number(match[1]);
-    if (!Number.isSafeInteger(timestamp) || Math.abs(Math.floor(Date.now() / 1000) - timestamp) > 300) {
-      throw new AppError(401, 'WEBHOOK_EXPIRED', 'Webhook signature timestamp is outside the allowed window');
-    }
     const rawBody = (request as typeof request & { rawBody?: string }).rawBody;
     if (rawBody === undefined) throw new AppError(401, 'INVALID_SIGNATURE', 'Webhook signature is invalid');
-    const expected = createHmac('sha256', env.PAYMENT_WEBHOOK_SECRET).update(`${match[1]}.${rawBody}`).digest();
-    const actual = Buffer.from(match[2], 'hex');
-    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-      throw new AppError(401, 'INVALID_SIGNATURE', 'Webhook signature is invalid');
-    }
+    const signatureHeader = request.headers['x-signature'];
+    verifyWebhookSignature(typeof signatureHeader === 'string' ? signatureHeader : undefined, rawBody, env.PAYMENT_WEBHOOK_SECRET);
   }, schema: {
     tags: ['payments'], summary: 'Receive a signed payment provider event',
     headers: { type: 'object', required: ['X-Signature'], properties: { 'X-Signature': { type: 'string', description: 't=<unix seconds>,v1=<hex HMAC-SHA256>' } } },

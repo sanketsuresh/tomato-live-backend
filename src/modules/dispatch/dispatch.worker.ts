@@ -72,7 +72,7 @@ export async function runDispatchTick(): Promise<void> {
     try {
       await client.query('BEGIN');
       const claimed = await client.query<DispatchJob>(
-        "SELECT * FROM dispatch_jobs WHERE status = 'PENDING' AND run_after <= NOW() ORDER BY id ASC LIMIT 10 FOR UPDATE SKIP LOCKED");
+        "SELECT * FROM dispatch_jobs WHERE status = 'PENDING' AND run_after <= NOW() ORDER BY id ASC LIMIT 25 FOR UPDATE SKIP LOCKED");
       jobs = claimed.rows;
       if (jobs.length) {
         await client.query("UPDATE dispatch_jobs SET status = 'PROCESSING', locked_at = NOW() WHERE id = ANY($1::bigint[])", [jobs.map((job) => job.id)]);
@@ -130,7 +130,7 @@ export function startDispatchWorker(): void {
     const task = runDispatchTick();
     activeTasks.add(task);
     void task.finally(() => activeTasks.delete(task));
-  }, 500);
+  }, 300);
   expiryTimer = setInterval(() => {
     const task = runOfferExpirySweep();
     activeTasks.add(task);

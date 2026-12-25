@@ -7,7 +7,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "migrate": "tsx src/db/migrate.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:race": "vitest run tests/dispatch.race.test.ts",
+    "simulate": "tsx scripts/simulate.ts"
   },
   "keywords": [],
   "author": "",

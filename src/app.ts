@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
+import rateLimit from '@fastify/rate-limit';
 import authPlugin from './plugins/auth';
 import { authRoutes } from './modules/auth/auth.routes';
 import { evalRoutes } from './modules/eval/eval.routes';
@@ -17,6 +18,21 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerErrorHandler(app);
   app.setNotFoundHandler((request, reply) => reply.code(404).send({ error: { code: 'NOT_FOUND', message: `Route ${request.method} ${request.url} not found` } }));
   await app.register(cors, { origin: true });
+  await app.register(rateLimit, {
+    global: true,
+    max: 600,
+    timeWindow: '1 minute',
+    allowList: (request) => {
+      const path = (request.raw.url ?? request.url).split('?', 1)[0];
+      if (request.method === 'GET' && (path === '/health' || path === '/docs' || path.startsWith('/docs/'))) return true;
+      if (request.method === 'POST' && (path === '/api/eval/actors' || path === '/api/payments/webhook')) return true;
+      return request.method === 'POST' && /^\/api\/riders\/[^/]+\/location$/.test(path);
+    },
+    errorResponseBuilder: () => ({
+      statusCode: 429,
+      error: { code: 'RATE_LIMIT_EXCEEDED', message: 'Too many requests. Please slow down.' },
+    }),
+  });
   await app.register(swagger, { openapi: {
     info: { title: 'Tomato Live Dispatch API', version: '1.0.0' },
     components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
@@ -24,6 +40,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(swaggerUi, { routePrefix: '/docs' });
   await app.register(authPlugin);
   app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));
+  app.get('/', async (_request, reply) => reply.redirect('/docs', 302));
   await app.register(authRoutes, { prefix: '/api/auth' });
   await app.register(evalRoutes, { prefix: '/api/eval' });
   await app.register(ordersRoutes, { prefix: '/api/orders' });
