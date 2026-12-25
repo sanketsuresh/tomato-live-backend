@@ -24,7 +24,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(cors, { origin: true });
   await app.register(rateLimit, {
     global: true,
-    max: 600,
+    max: 3000,
     timeWindow: '1 minute',
     allowList: (request) => {
       const path = (request.raw.url ?? request.url).split('?', 1)[0];

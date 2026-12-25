@@ -94,8 +94,10 @@ The signature header is `X-Signature: t=<unix-seconds>,v1=<hex>`. The HMAC-SHA25
 | G1 Core tests and opt-in dispatch race tests | Implemented; real DB tests require `RUN_INTEGRATION_TESTS=true` and a migrated test database |
 | G2 Load simulator | Implemented |
 | Live Demo Console | Implemented at `/live` |
-| Surge-aware dispatch, 2-order route batching, and ops metrics | Implemented; see `GET /api/metrics/ops` |
-| Global safe rate limiting | Implemented with a 600/min limit, required headers, and safe endpoint allowlist |
+| Global safe rate limiting | Global 3000/min, strict auth/support limits at 60/min, and allow-list for health/docs/eval/webhook/rider location routes |
+| Surge-aware assignment | Implemented; expands search radius and strengthens batching preference under surge, recording `surge_multiplier` on `OFFER_CREATED` |
+| 2-order route batching | Restaurant-proximity preference for riders with one active order and a restaurant within 1.5 km; full drop-off detour optimization is a future enhancement |
+| Ops metrics | `GET /api/metrics/ops` reports demand/supply ratio and surge multiplier |
 
 ## Tests and simulator
 
@@ -117,7 +119,7 @@ Run the simulator while the API and dispatch worker are running:
 npm run simulate
 ```
 
-It defaults to 100 riders and 200 orders. Override with `BASE_URL`, `RIDERS`, `ORDERS`, and `WEBHOOK_SECRET`. Set `WEBHOOK_SECRET` or `PAYMENT_WEBHOOK_SECRET` in the environment; the simulator has no tracked secret fallback. It paces API requests, emits location pings, and prints created/paid/ready/offered/assigned counts, double-assignment count, elapsed time, and throughput.
+It defaults to 100 riders and 300 orders. Override with `BASE_URL`, `SIM_RIDERS`, `SIM_ORDERS` (or compatible `RIDERS` and `ORDERS` variables), and `WEBHOOK_SECRET`. Set `WEBHOOK_SECRET` or `PAYMENT_WEBHOOK_SECRET` in the environment; the simulator has no tracked secret fallback. It paces API requests, emits location pings, accepts offers, picks up and delivers orders to free rider capacity, and prints created/paid/ready/offered/assigned/delivered counts, 429 count, double-assignment count, elapsed time, and throughput. Use `SIM_ORDERS=200` for a smaller run.
 
 ## AI Usage Log
 

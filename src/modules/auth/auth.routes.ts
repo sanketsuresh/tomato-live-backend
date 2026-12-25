@@ -10,7 +10,7 @@ const registerSchema = z.object({ email: z.email(), password: z.string().min(8),
 const loginSchema = z.object({ email: z.email(), password: z.string().min(1) });
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
-  app.post('/register', async (request, reply) => {
+  app.post('/register', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (request, reply) => {
     const body = registerSchema.parse(request.body);
     const id = randomUUID();
     try {
@@ -22,7 +22,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const token = app.jwt.sign({ sub: id, role: body.role });
     return reply.status(201).send({ id, role: body.role, token });
   });
-  app.post('/login', async (request) => {
+  app.post('/login', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (request) => {
     const body = loginSchema.parse(request.body);
     const result = await pool.query<{ id: string; role: ActorRole; password_hash: string }>('SELECT id, role, password_hash FROM actors WHERE email = $1', [body.email.toLowerCase()]);
     const actor = result.rows[0];

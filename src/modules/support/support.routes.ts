@@ -32,7 +32,7 @@ function groundedAnswer(order: Awaited<ReturnType<typeof get_order>>, delay: Awa
 }
 
 export async function supportRoutes(app: FastifyInstance): Promise<void> {
-  app.post('/ask', { preHandler: [app.authenticate, app.requireRole('customer', 'restaurant', 'rider', 'admin')], schema: {
+  app.post('/ask', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, preHandler: [app.authenticate, app.requireRole('customer', 'restaurant', 'rider', 'admin')], schema: {
     tags: ['support'], summary: 'Ask a grounded question about an order', security: [{ bearerAuth: [] }],
     body: { type: 'object', required: ['order_id', 'question'], properties: { order_id: { type: 'string', format: 'uuid' }, question: { type: 'string', minLength: 1, maxLength: 4000 } } },
   } }, async (request) => {
