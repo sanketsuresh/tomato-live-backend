@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -11,6 +13,8 @@ import { paymentsRoutes } from './modules/payments/payments.routes';
 import { ridersRoutes } from './modules/riders/riders.routes';
 import { trackingRoutes } from './modules/tracking/tracking.routes';
 import { supportRoutes } from './modules/support/support.routes';
+import { metricsRoutes } from './modules/metrics/metrics.routes';
+import { demoRoutes } from './modules/demo/demo.routes';
 import { registerErrorHandler } from './utils/errors';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -48,5 +52,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(ridersRoutes, { prefix: '/api/riders' });
   await app.register(trackingRoutes, { prefix: '/api/orders' });
   await app.register(supportRoutes, { prefix: '/api/support' });
+  await app.register(metricsRoutes, { prefix: '/api/metrics' });
+  await app.register(demoRoutes, { prefix: '/api/demo' });
+  const liveHtml = await readFile(path.join(process.cwd(), 'public', 'live.html'), 'utf8');
+  app.get('/live', async (_request, reply) => reply.type('text/html; charset=utf-8').send(liveHtml));
   return app;
 }

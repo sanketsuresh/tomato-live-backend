@@ -12,6 +12,9 @@ function getRedis(): Redis {
       maxRetriesPerRequest: 0,
       retryStrategy: () => null,
     });
+    redis.on('error', (error: NodeJS.ErrnoException) => {
+      console.warn('Redis connection warning', error.code ?? error.name);
+    });
   }
   return redis;
 }

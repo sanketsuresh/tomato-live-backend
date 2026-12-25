@@ -63,6 +63,9 @@ See [.env.example](.env.example) for the full template. Do not put real credenti
 | `POST` | `/api/riders/:id/offers/:offerId/accept` | Atomically accept an offer |
 | `POST` | `/api/payments/webhook` | Receive an HMAC-SHA256 signed payment event |
 | `POST` | `/api/support/ask` | Ask a read-only, order-grounded support question |
+| `GET` | `/api/metrics/ops` | Read live dispatch and demand/supply metrics |
+| `GET` | `/live` | Interactive live dispatch demo console |
+| `POST` | `/api/demo/pay` | Eval-only helper that signs a demo payment and calls the real webhook path |
 | `POST` | `/api/eval/actors` | Create test riders, restaurants, and customers when enabled |
 | `GET` | `/health` | Health check |
 | `GET` | `/docs` | Swagger UI and OpenAPI document |
@@ -90,7 +93,9 @@ The signature header is `X-Signature: t=<unix-seconds>,v1=<hex>`. The HMAC-SHA25
 | M7 Grounded support tools and delay classification | Implemented; OpenAI tool calling when `OPENAI_API_KEY` is set, deterministic read-only tool fallback otherwise |
 | G1 Core tests and opt-in dispatch race tests | Implemented; real DB tests require `RUN_INTEGRATION_TESTS=true` and a migrated test database |
 | G2 Load simulator | Implemented |
-| Bonus rate limiting | Implemented; 600 requests per minute with documented endpoint allowlist |
+| Live Demo Console | Implemented at `/live` |
+| Surge-aware dispatch, 2-order route batching, and ops metrics | Implemented; see `GET /api/metrics/ops` |
+| Global safe rate limiting | Implemented with a 600/min limit, required headers, and safe endpoint allowlist |
 
 ## Tests and simulator
 
@@ -112,7 +117,7 @@ Run the simulator while the API and dispatch worker are running:
 npm run simulate
 ```
 
-It defaults to 100 riders and 200 orders. Override with `BASE_URL`, `RIDERS`, `ORDERS`, and `WEBHOOK_SECRET`. Payment signatures use `PAYMENT_WEBHOOK_SECRET` if `WEBHOOK_SECRET` is not set. The simulator paces API requests, emits location pings, and prints created/paid/ready/offered/assigned counts, double-assignment count, elapsed time, and throughput.
+It defaults to 100 riders and 200 orders. Override with `BASE_URL`, `RIDERS`, `ORDERS`, and `WEBHOOK_SECRET`. Set `WEBHOOK_SECRET` or `PAYMENT_WEBHOOK_SECRET` in the environment; the simulator has no tracked secret fallback. It paces API requests, emits location pings, and prints created/paid/ready/offered/assigned counts, double-assignment count, elapsed time, and throughput.
 
 ## AI Usage Log
 

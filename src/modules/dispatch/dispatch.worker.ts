@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../db/pool';
 import { findNearestOnlineRiders } from '../../db/redis';
+import { haversineMeters } from '../tracking/eta';
 
 interface DispatchJob { id: number; order_id: string; attempt: number }
 interface DispatchOrder { status: string; assigned_rider_id: string | null; restaurant_lat: number; restaurant_lng: number }
-interface EligibleRider { id: string }
+interface EligibleRider {
+  id: string; active_orders: number; capacity: number;
+  existing_restaurant_lat: number | null; existing_restaurant_lng: number | null;
+}
 
 let dispatchTimer: NodeJS.Timeout | undefined;
 let expiryTimer: NodeJS.Timeout | undefined;
@@ -24,25 +28,45 @@ async function processJob(job: DispatchJob): Promise<void> {
   const [previousResult, eligibleResult] = await Promise.all([
     pool.query<{ rider_id: string }>('SELECT DISTINCT rider_id FROM dispatch_offers WHERE order_id = $1', [job.order_id]),
     pool.query<EligibleRider>(
-      `SELECT a.id FROM actors a
+      `SELECT a.id, a.active_orders, a.capacity,
+              existing.restaurant_lat AS existing_restaurant_lat,
+              existing.restaurant_lng AS existing_restaurant_lng
+       FROM actors a
+       LEFT JOIN LATERAL (
+         SELECT o.restaurant_lat, o.restaurant_lng FROM orders o
+         WHERE o.assigned_rider_id = a.id AND o.status IN ('PLACED','ACCEPTED','READY','PICKED_UP')
+         ORDER BY o.created_at ASC LIMIT 1
+       ) existing ON true
        WHERE a.role = 'rider' AND a.active_orders < a.capacity AND a.is_online = true
          AND a.last_seen_at >= NOW() - INTERVAL '60 seconds'
          AND NOT EXISTS (SELECT 1 FROM dispatch_offers d WHERE d.order_id = $1 AND d.rider_id = a.id AND d.status = 'PENDING')`,
       [job.order_id]),
   ]);
   const previous = new Set(previousResult.rows.map((row) => row.rider_id));
-  const eligible = new Set(eligibleResult.rows.map((row) => row.id));
-  let candidate: { riderId: string; distanceMeters: number } | undefined;
+  const eligible = new Map(eligibleResult.rows.map((rider) => [rider.id, rider]));
+  let candidate: { riderId: string; distanceMeters: number; batched: boolean; score: number } | undefined;
+
+  const rank = (nearby: Awaited<ReturnType<typeof findNearestOnlineRiders>>, allowPreviouslyOffered: boolean) => nearby
+    .flatMap((rider) => {
+      const match = eligible.get(rider.riderId);
+      if (!match || (!allowPreviouslyOffered && previous.has(rider.riderId))) return [];
+      const batchingDistance = match.active_orders === 1 && match.existing_restaurant_lat != null && match.existing_restaurant_lng != null
+        ? haversineMeters(order.restaurant_lat, order.restaurant_lng, match.existing_restaurant_lat, match.existing_restaurant_lng)
+        : Number.POSITIVE_INFINITY;
+      const batched = batchingDistance <= 1_500;
+      return [{ riderId: rider.riderId, distanceMeters: rider.distanceMeters, batched, score: rider.distanceMeters * (batched ? 0.75 : 1) }];
+    })
+    .sort((a, b) => a.score - b.score || a.distanceMeters - b.distanceMeters);
 
   for (const radius of [5_000, 15_000, 50_000]) {
     const nearby = await findNearestOnlineRiders(order.restaurant_lat, order.restaurant_lng, radius, 1000);
-    candidate = nearby.find((rider) => eligible.has(rider.riderId) && !previous.has(rider.riderId));
+    candidate = rank(nearby, false)[0];
     if (candidate) break;
   }
   if (!candidate) {
     for (const radius of [5_000, 15_000, 50_000]) {
       const nearby = await findNearestOnlineRiders(order.restaurant_lat, order.restaurant_lng, radius, 1000);
-      candidate = nearby.find((rider) => eligible.has(rider.riderId));
+      candidate = rank(nearby, true)[0];
       if (candidate) break;
     }
   }
@@ -59,7 +83,7 @@ async function processJob(job: DispatchJob): Promise<void> {
     [offerId, job.order_id, candidate.riderId, candidate.distanceMeters]);
   await pool.query(
     "INSERT INTO order_events (order_id, event_type, metadata) VALUES ($1, 'OFFER_CREATED', $2::jsonb)",
-    [job.order_id, JSON.stringify({ rider_id: candidate.riderId, offer_id: offerId, distance_meters: candidate.distanceMeters })]);
+    [job.order_id, JSON.stringify({ rider_id: candidate.riderId, offer_id: offerId, distance_meters: candidate.distanceMeters, batched: candidate.batched })]);
   await pool.query("UPDATE dispatch_jobs SET status = 'DONE', locked_at = NULL WHERE id = $1", [job.id]);
 }
 

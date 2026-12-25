@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tomato Live — Real-Time Dispatch Console</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1018;--panel:#111a26;--line:#243244;--muted:#8ca0b8;--ink:#e8f0fa;--red:#ff5d55;--green:#55d6a6;--amber:#ffca6a;--blue:#70b7ff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 600px at 5% -10%,#18283d 0,transparent 60%),var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}header{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100vw - 1240px)/2));background:#0c131edb;position:sticky;top:0;z-index:2;backdrop-filter:blur(12px)}.brand{display:flex;gap:13px;align-items:center}.logo{width:42px;height:42px;background:linear-gradient(145deg,#ff7163,#d92e3c);border-radius:14px;display:grid;place-items:center;font-size:23px;box-shadow:0 8px 24px #ee42432b}h1{font-size:17px;margin:0;letter-spacing:.1px}small,.muted{color:var(--muted)}nav{display:flex;gap:16px}a{color:#a9c8ed;text-decoration:none}a:hover{color:#fff}main{max-width:1240px;margin:28px auto;padding:0 24px}.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}.metric,.panel{background:linear-gradient(155deg,#131f2d,#101824);border:1px solid var(--line);border-radius:15px}.metric{padding:16px 18px}.label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}.value{font-size:25px;font-weight:700;margin-top:5px}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,.85fr);gap:16px}.panel{padding:19px;margin-bottom:16px}.panel h2{font-size:14px;margin:0 0 15px;letter-spacing:.02em}.topline{display:flex;align-items:center;justify-content:space-between}.pill{border:1px solid #31516b;border-radius:999px;padding:4px 10px;color:var(--blue);font-size:11px}.pill.live{color:var(--green);border-color:#2c745b}.button{border:0;border-radius:10px;background:linear-gradient(120deg,#ff6b58,#ee3d42);color:white;font-weight:700;padding:12px 16px;cursor:pointer;box-shadow:0 6px 18px #e43b3d29}.button:hover{filter:brightness(1.1)}.button:disabled{opacity:.55;cursor:wait}.map-wrap{position:relative;background:#0b1420;border:1px solid #25364a;border-radius:13px;overflow:hidden}.map-wrap canvas{display:block;width:100%;height:370px}.legend{display:flex;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:12px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.status-row{display:flex;align-items:center;gap:10px;margin:12px 0}.eta{font-size:25px;font-weight:750;color:var(--green)}.support-buttons{display:flex;gap:8px;flex-wrap:wrap}.secondary{background:#1c2a3a;border:1px solid #30445a;color:var(--ink);padding:9px 11px;border-radius:9px;cursor:pointer}.answer{white-space:pre-wrap;border-left:2px solid var(--blue);padding:10px 12px;background:#0d1621;border-radius:0 9px 9px 0;margin-top:12px;min-height:42px}.event-log{height:190px;overflow:auto;background:#080e15;border:1px solid #1e2b3b;border-radius:10px;padding:10px;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#9eb6ce}.event{border-bottom:1px solid #182332;padding:5px 0;overflow-wrap:anywhere}.wide{grid-column:1/-1}.note{font-size:11px;color:var(--muted)}@media(max-width:850px){.metrics{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}header{padding:0 16px}main{padding:0 14px}.metric:last-child{grid-column:span 2}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">🍅</div><div><h1>Tomato Live — Real-Time Dispatch Console</h1><small>Dispatch health · rider movement · grounded support</small></div></div><nav><a href="/docs">Swagger UI ↗</a><a href="/api/metrics/ops">Ops metrics ↗</a></nav></header>
+<main>
+<section class="metrics">
+  <div class="metric"><div class="label">Online riders</div><div class="value" id="mRiders">—</div></div>
+  <div class="metric"><div class="label">Active orders</div><div class="value" id="mOrders">—</div></div>
+  <div class="metric"><div class="label">Surge multiplier</div><div class="value" id="mSurge">—</div></div>
+  <div class="metric"><div class="label">Pending dispatch</div><div class="value" id="mJobs">—</div></div>
+  <div class="metric"><div class="label">Route batching</div><div class="value" id="mBatch">—</div></div>
+</section>
+<div class="layout">
+  <section class="panel"><div class="topline"><h2>Live delivery radar</h2><span class="pill" id="connection">READY</span></div>
+    <div class="map-wrap"><canvas id="radar" width="900" height="370" aria-label="Live order radar map"></canvas></div>
+    <div class="legend"><span><i class="dot" style="background:#ff7163"></i>Restaurant</span><span><i class="dot" style="background:#70b7ff"></i>Rider</span><span><i class="dot" style="background:#55d6a6"></i>Customer</span><span id="coordinates">Waiting for demo order</span></div>
+  </section>
+  <aside>
+    <section class="panel"><h2>Dispatch run</h2><button class="button" id="start">Start Live Demo Order</button>
+      <div class="status-row"><span class="label">Order status</span><span class="pill" id="status">No active order</span></div>
+      <div class="label">Estimated time remaining</div><div class="eta" id="eta">—</div><div class="note" id="orderId">Create a demo to stream a real order.</div>
+    </section>
+    <section class="panel"><h2>Live AI Support</h2><div class="support-buttons"><button class="secondary" data-question="Where is my order?">Where is my order?</button><button class="secondary" data-question="Why is it late?">Why is it late?</button></div>
+      <div class="answer" id="supportAnswer">Support answers use read-only order, event, and delay tools.</div><div class="note" id="supportMeta"></div>
+    </section>
+  </aside>
+  <section class="panel wide"><div class="topline"><h2>Live SSE event stream</h2><span class="note" id="eventCount">0 events</span></div><div class="event-log" id="events"><div class="event">Waiting for a tracking connection…</div></div></section>
+</div>
+</main>
+<script>
+(() => {
+  const center = {lat:12.9716,lng:77.5946};
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('radar'), ctx = canvas.getContext('2d');
+  let order = null, actorSet = null, stream = null, riderPoint = null, restaurantPoint = null, customerPoint = null;
+  let etaValue = null, eventCount = 0, moveTimer = null;
+  const activeStatus = ['PLACED','ACCEPTED','READY','PICKED_UP'];
+  async function api(url, options={}) { const response = await fetch(url, options); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error?.message || `${response.status} ${response.statusText}`); return data; }
+  function headers(token, json=false) { return {...(json?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})}; }
+  function log(value) { eventCount++; $('eventCount').textContent = `${eventCount} event${eventCount===1?'':'s'}`; const item=document.createElement('div'); item.className='event'; item.textContent=`${new Date().toLocaleTimeString()}  ${JSON.stringify(value)}`; $('events').prepend(item); }
+  function point(lat,lng) { return {x:((lng-center.lng)/.028+.5)*canvas.width,y:(.5-(lat-center.lat)/.028)*canvas.height}; }
+  function draw() {
+    const w=canvas.width,h=canvas.height; ctx.clearRect(0,0,w,h); ctx.fillStyle='#0b1420';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#1d3042';ctx.lineWidth=1; for(let x=0;x<w;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+    ctx.strokeStyle='#25425a';ctx.beginPath();ctx.ellipse(w/2,h/2,w*.39,h*.38,0,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(w/2,h/2,w*.23,h*.22,0,0,Math.PI*2);ctx.stroke();
+    function pin(gps,color,label,pulse=false){if(!gps)return;const p=point(gps.lat,gps.lng);ctx.beginPath();ctx.arc(p.x,p.y,pulse?10:8,0,Math.PI*2);ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=16;ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#dce9f7';ctx.font='12px system-ui';ctx.fillText(label,p.x+13,p.y+4)}
+    if(restaurantPoint&&customerPoint){const a=point(restaurantPoint.lat,restaurantPoint.lng),b=point(customerPoint.lat,customerPoint.lng);ctx.setLineDash([6,7]);ctx.strokeStyle='#52718b';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([])}
+    pin(restaurantPoint,'#ff7163','RESTAURANT');pin(riderPoint,'#70b7ff','RIDER',true);pin(customerPoint,'#55d6a6','CUSTOMER');requestAnimationFrame(()=>{});
+  }
+  function setSnapshot(data) { $('status').textContent=data.status; $('status').className='pill '+(activeStatus.includes(data.status)?'live':''); etaValue=data.eta_seconds; $('eta').textContent=formatEta(etaValue); if(data.rider_location){riderPoint={lat:data.rider_location.lat,lng:data.rider_location.lng}} draw(); }
+  function formatEta(seconds) { if(seconds===null||seconds===undefined)return '—'; const s=Math.max(0,seconds);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
+  setInterval(()=>{if(etaValue!==null&&etaValue>0){etaValue--; $('eta').textContent=formatEta(etaValue)}},1000);
+  async function startDemo() {
+    const button=$('start');button.disabled=true;button.textContent='Starting dispatch…';
+    if(stream){stream.close();stream=null} if(moveTimer){clearInterval(moveTimer);moveTimer=null}
+    try {
+      actorSet=await api('/api/eval/actors',{method:'POST',headers:headers(null,true),body:JSON.stringify({riders:3,restaurants:1,customers:1,near:center,rider_capacity:2})});
+      const restaurant=actorSet.restaurants[0],customer=actorSet.customers[0];
+      const destination={lat:12.983+Math.random()*.006,lng:77.601+Math.random()*.006};restaurantPoint={lat:center.lat,lng:center.lng};customerPoint=destination;riderPoint={lat:center.lat+.001,lng:center.lng-.001};draw();
+      order=await api('/api/orders',{method:'POST',headers:{...headers(customer.token,true),'Idempotency-Key':`live-${crypto.randomUUID()}`},body:JSON.stringify({restaurant_id:restaurant.id,items:[{name:'Tomato Live demo bowl',quantity:1,price:280}],delivery_lat:destination.lat,delivery_lng:destination.lng})});
+      $('orderId').textContent=`Order ${order.id}`;$('status').textContent='PLACED';
+      await api('/api/demo/pay',{method:'POST',headers:headers(null,true),body:JSON.stringify({order_id:order.id,amount:order.total})});
+      await api(`/api/orders/${order.id}/status`,{method:'POST',headers:headers(restaurant.token,true),body:JSON.stringify({status:'READY'})});
+      stream=new EventSource(`/api/orders/${order.id}/track?token=${encodeURIComponent(customer.token)}`);
+      stream.addEventListener('tracking',event=>{try{const data=JSON.parse(event.data);setSnapshot(data);log(data)}catch(error){log({error:String(error)})}});
+      stream.onerror=()=>{$('connection').textContent='RECONNECTING';$('connection').className='pill'};stream.onopen=()=>{$('connection').textContent='LIVE';$('connection').className='pill live'};
+      let offer, rider;
+      const expires=Date.now()+90000;
+      while(!offer&&Date.now()<expires){const offerSets=await Promise.all(actorSet.riders.map(async candidate=>({candidate,result:await api(`/api/riders/${candidate.id}/offers`,{headers:headers(candidate.token)})})));for(const set of offerSets){const found=(set.result.offers||[]).find(x=>x.order_id===order.id);if(found){offer=found;rider=set.candidate;break}}if(!offer)await new Promise(resolve=>setTimeout(resolve,800));}
+      if(!offer||!rider)throw new Error('No dispatch offer arrived within 90 seconds. Check the worker and Redis/DB connectivity.');
+      const accepted=await api(`/api/riders/${rider.id}/offers/${offer.offer_id}/accept`,{method:'POST',headers:headers(rider.token)});log({event:'offer accepted',...accepted});
+      let step=0;
+      if(moveTimer)clearInterval(moveTimer);
+      moveTimer=setInterval(async()=>{
+        if(!order||!riderPoint||!customerPoint)return;
+        step++;const progress=Math.min(1,step/35);riderPoint={lat:center.lat+.001+(customerPoint.lat-(center.lat+.001))*progress,lng:center.lng-.001+(customerPoint.lng-(center.lng-.001))*progress};draw();
+        try{await api(`/api/riders/${rider.id}/location`,{method:'POST',headers:headers(rider.token,true),body:JSON.stringify(riderPoint)})}catch(error){log({location_error:String(error)})}
+        if(progress>=1){clearInterval(moveTimer);moveTimer=null}
+      },2000);
+    } catch(error) { log({error:String(error)}); $('status').textContent='DEMO ERROR'; $('status').className='pill'; }
+    finally {button.disabled=false;button.textContent='Start Live Demo Order'}
+  }
+  $('start').addEventListener('click',startDemo);
+  document.querySelectorAll('[data-question]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!order||!actorSet){$('supportAnswer').textContent='Start a demo order before asking support.';return}
+    $('supportAnswer').textContent='Checking order tools…';
+    try{const result=await api('/api/support/ask',{method:'POST',headers:headers(actorSet.customers[0].token,true),body:JSON.stringify({order_id:order.id,question:button.dataset.question})});$('supportAnswer').textContent=result.answer;$('supportMeta').textContent=`delay_reason: ${result.delay_reason} · severity: ${result.severity} · tools: ${result.tool_calls_used.join(', ')} · mode: ${result.mode}`}
+    catch(error){$('supportAnswer').textContent=String(error)}
+  }));
+  async function pollMetrics(){try{const m=await api('/api/metrics/ops');$('mRiders').textContent=m.online_riders;$('mOrders').textContent=m.active_orders;$('mSurge').textContent=`${Number(m.surge_multiplier).toFixed(2)}×`;$('mJobs').textContent=m.pending_dispatch_jobs;$('mBatch').textContent=m.batching_enabled?'ON':'OFF'}catch(error){$('mBatch').textContent='OFFLINE'}}
+  pollMetrics();setInterval(pollMetrics,3000);draw();
+})();
+</script>
+</body></html>

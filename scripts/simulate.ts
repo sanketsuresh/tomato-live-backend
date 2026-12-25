@@ -3,7 +3,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 const baseUrl = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const riderCount = Math.max(1, Number.parseInt(process.env.RIDERS ?? '100', 10));
 const orderCount = Math.max(1, Number.parseInt(process.env.ORDERS ?? '200', 10));
-const webhookSecret = process.env.WEBHOOK_SECRET ?? process.env.PAYMENT_WEBHOOK_SECRET ?? 'whsec_aiopen_r2_test';
+const webhookSecret = process.env.WEBHOOK_SECRET ?? process.env.PAYMENT_WEBHOOK_SECRET;
 const center = { lat: 12.9716, lng: 77.5946 };
 const maxConcurrent = 10;
 let nextRequestAt = 0;
@@ -39,6 +39,7 @@ async function jsonRequest<T>(url: string, init: RequestInit): Promise<T> {
 }
 
 async function main(): Promise<void> {
+  if (!webhookSecret) throw new Error('Set WEBHOOK_SECRET or PAYMENT_WEBHOOK_SECRET in the environment before running the simulator.');
   const startedAt = Date.now();
   const actorResponse = await jsonRequest<{ riders: Actor[]; restaurants: Actor[]; customers: Actor[] }>(`${baseUrl}/api/eval/actors`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
